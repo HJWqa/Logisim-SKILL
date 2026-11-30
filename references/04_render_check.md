@@ -163,14 +163,23 @@ drivers(DipSwitch): (290,240) (290,360) (290,480)  probes: L LED(1220,520)
 2. **探测点**：不指定就取所有 `LED` + 输出 `Pin`；要给就用 `x,y` 列表。
 3. **必须用同步传播**：`state.getPropagator().propagate()`，
    不要启动 `Simulator` 线程再改值——会偶发 `Propagator` NPE。
-4. 改 `DipSwitch` 状态要反射改私有字段 `vals`；改 `Pin` 改 `value`：
+4. 改 `DipSwitch` 状态要反射改私有字段 `vals`；`Pin` 有公开的 `setValue`，
+   **按引脚实际位宽构造 Value**（旧版恒写 1 位，多位总线会被压成 1）：
 
 ```java
+// DipSwitch（只支持 1 位）：私有字段 vals[]，只能用反射
 Object data = state.getInstanceState(c).getData();
-Field f = data.getClass().getDeclaredField("vals");   // Pin 用 "value"
+Field f = data.getClass().getDeclaredField("vals");
 f.setAccessible(true);
 Value[] vals = (Value[]) f.get(data);
 vals[0] = Value.createKnown(BitWidth.create(1), bit);
+
+// Pin：有公开的 setValue(InstanceState, Value)，按实际位宽写
+int w = c.getAttributeSet().getValue(StdAttr.WIDTH).getWidth();
+InstanceState is = state.getInstanceState(c);
+((Pin) c.getFactory()).setValue(is, Value.createKnown(BitWidth.create(w), bit));
+is.fireInvalidated();
+
 state.markComponentAsDirty(c);
 state.getPropagator().propagate();
 ```

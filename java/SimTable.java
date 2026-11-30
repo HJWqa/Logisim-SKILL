@@ -259,11 +259,14 @@ public class SimTable {
         vals[0] = Value.createKnown(BitWidth.create(1), bit);
     }
 
-    /** Pin 有公开的 setValue(InstanceState, Value)，不用反射。 */
+    /** Pin 有公开的 setValue(InstanceState, Value)，不用反射。
+     *  按引脚实际位宽写值：以前恒写 1 位，8 位总线会被压成 1，
+     *  多位电路（如 8 位加法器）的结论会“安静地错”。 */
     static void setPin(CircuitState state, Component c, int bit) {
         com.cburch.logisim.instance.InstanceState is = state.getInstanceState(c);
+        int w = c.getAttributeSet().getValue(StdAttr.WIDTH).getWidth();
         ((com.cburch.logisim.std.wiring.Pin) c.getFactory())
-                .setValue(is, Value.createKnown(BitWidth.create(1), bit));
+                .setValue(is, Value.createKnown(BitWidth.create(w), bit));
         is.fireInvalidated();
     }
 }

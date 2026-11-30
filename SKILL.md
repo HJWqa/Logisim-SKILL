@@ -35,21 +35,24 @@ python scripts/logisim.py selftest            # 一条命令验证整条链路�
 
 ```text
 ① 列网表      每个门用哪些脚、每个网络的点
-② 排位置      左输入 → 中门列 → 右输出，列距 ≥280、行距 ≥120
+② 排位置      左输入 → 中门列 → 右输出；行距/列距由“包围盒高+10”推，不拍整数
+              先定画布：ORIGIN=(60,60)、BUDGET≈(1200,700)，超了就重排，不许往外挪
 ③ 量几何      python scripts/logisim.py pins x.circ      ← 别手算
 ④ 写生成脚本  拼 XML（模板见 templates/make_circ.py）
 ⑤ 审计        python scripts/logisim.py audit x.circ     ← 必须 0 错误
+              ＋ 包围盒相交检查（audit 不含这一项）、Tunnel 朝向检查
 ⑥ 结构检查    python scripts/logisim.py check x.circ 电路名 --require …
 ⑦ 真值表      python scripts/logisim.py sim x.circ 电路名  ← 8/8 或 16/16 全对
+              多位电路先用基准用例（3+4=7、200+100=300）验证驱动器本身
 ⑧ 出图        python scripts/logisim.py render x.circ 电路名 out.png 4
-⑨ 看图        检查标签压线/重叠；有问题回 ③
+⑨ 看图        检查标签压线/重叠/是否一屏装下；有问题回 ③
 ```
 
 **审计和真值表都过了才算做完**，不要只看图。
 
 ---
 
-## 2. 五条铁律
+## 2. 九条铁律
 
 1. **几何不要猜，问 Logisim**：`logisim.py pins` 打印每个元件的 loc / 外接矩形 / 每个引脚相对 loc 的偏移。
    同一个 "NAND Gate" 在 `size=30` 和 `size=50` 下输入脚位置不同；
@@ -62,6 +65,23 @@ python scripts/logisim.py selftest            # 一条命令验证整条链路�
    用户手动改过的文件先备份再覆盖。
 5. **导出图不要用 GUI 截图**：走 `CircExport`（Logisim「文件→导出图像」的同一段代码），
    printerView=true → 导线/门体全黑、4 倍分辨率。
+6. **封装矩形由你定，不要用内部引脚包围盒去算**：`<appear>` 的 `rect` 尺寸若取
+   `min/max(内部Pin)`，就变成“封装尺寸 = 内部电路尺寸”，随后人会为了“把芯片画小”
+   去挤内部行距，把好电路压出 `E`。端口画在边框上、`pin=` 只做关联（见
+   `references/01_circ_format.md` §5、`03_layout.md`）。
+7. **行距 = 包围盒高 + 10**，不是整数拍脑袋。8 输入门高 90 → 行距 100；
+   `DipSwitch` 41、8 位 `Pin` 21、带 label 的 `NOT` 33。`audit` **查不到包围盒相交**，
+   要单独跑一次 bbox 两两比较（`references/02_geometry.md` §7）。
+8. **每条电路（包括子电路）都留正原点**：Logisim 画布滚不到 (0,0) 的左上侧，
+   而 `labelloc=west` 的引脚名向西伸 39 格、`Text` 向北伸 15~21 格。
+   负坐标一打开就被裁掉。统一用 `Circ(name, origin=(100,170))` 这种偏移，
+   断言要覆盖**全部**电路，别只查顶层（`references/03_layout.md` §1.2）。
+9. **拿工具当法官之前，先在基准用例上验证工具**：多位 `Pin` 的驱动器如果只写 1 位
+   （`Value.createKnown(BitWidth.create(1), v)`），8 位总线会恒读成 1，输出“错得很有道理”。
+   基准：1 位反相器、`3+4=7`、`200+100=300`、`D=0,C=0,B=1,A=0` 的七段码 `0x5B`。
+
+> 另：**改别人手画的文件只做最小编辑，绝不重生成**。重生成会用你的模型覆盖文件，
+> 模型没建模的东西（`<appear>`、整块结构）会静默消失（见 `references/03_layout.md` 末）。
 
 ---
 
@@ -85,6 +105,13 @@ python scripts/logisim.py selftest            # 一条命令验证整条链路�
 底层工具（需要时直接调）：
 `PinsDump`（几何→TSV）、`SimTable`（真值表）、`CircExport`（PNG）、
 `PinDump` / `BoundsDump` / `LibDump` / `FactoryDump` / `ToolbarDump`（人读版）。
+
+> ✅ **多位 Pin 已于 2026-11-30 修好**：`SimTable` / `WireValues` / `CheckDips`
+> 现在按引脚实际位宽写值（`StdAttr.WIDTH` → `BitWidth.create(w)`）。
+> 旧代码恒写 `Value.createKnown(BitWidth.create(1), v)`，8 位总线会被压成 `1`，
+> 多位加法器/比较器的结论会“安静地错”——这是最危险的一类 bug。
+> 改完这类驱动先跑基准用例：`3+4=7`、`200+100=300`、8 位 `Pin` 写 200 读回 200。
+> 仍有限制：**多位 `DipSwitch` 不参与自动驱动**（`vals[0]` 只对应第 1 位），数据位请用输入 `Pin`。
 
 ```bash
 set LOGISIM=C:\tools\logisim-hust-20200118.exe
