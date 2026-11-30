@@ -156,7 +156,7 @@ Exp3\scripts\build_exp3_logisim.py  ← 生成脚本（含 SPDT_SEL 的 <appear>
 
 ---
 
-## 4. 三个实验共同的结论
+## 4. 前三个实验共同的结论
 
 1. **打印用图交给 Logisim**，`.ms14` 只做需要真实电气特性的仿真。
 2. **`.circ` 是明文** → 可以脚本生成、可以 diff、可以审计；`.ms14` 不行。
@@ -174,7 +174,7 @@ Exp3\scripts\build_exp3_logisim.py  ← 生成脚本（含 SPDT_SEL 的 <appear>
 
 ---
 
-## 6. 三个实验里怎么用新加的两个命令
+## 6. 前三个实验里怎么用新加的两个命令
 
 ### 6.1 `values`：报告“线变红了”时先跑这个
 
@@ -206,9 +206,9 @@ python scripts/logisim.py check 实验三_逻辑图.circ 逻辑图_表决器_74L
 
 `PASS/FAIL` 一行一项，有失败时返回码 1，可以直接挂在批改脚本里。
 
-### 6.3 以后做计数器/寄存器：`sim --clock`
+### 6.3 计数器/寄存器：`sim --clock`
 
-实验四起会有触发器和计数器。组合真值表扫不出来，用逐拍模式：
+后面的实验会有触发器和计数器。组合真值表扫不出来，用逐拍模式：
 
 ```bash
 python scripts/logisim.py sim 计数器.circ 四位计数器 500,300 --clock CLK --ticks 8
